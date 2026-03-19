@@ -69,6 +69,33 @@ terraform.rc
 go.work
 go.work.sum
 
-# env file
+# environment specific files
 .env
+*.plaintext.yaml
+*.sops.yaml
+inventory.yaml
+authorized_keys
+ansible.cfg
+.git
 
+# WIPs not ready
+# Or things far to specific to be of any use
+cluster-regi.yaml
+ufw.yaml
+haProxy.yaml
+rocket.yaml
+desktop-ufw.yaml
+gitleaks-report.json
+encrypted_ssh-keys/
+commands/
+bashrc
+scripts/
+chat_services/
+dns_services/
+haproxy_services/
+homauto_services/
+ingress_services/
+media_services/
+nextcloud_services/
+standard_services/
+proxmox-terraform/rocket-chat/

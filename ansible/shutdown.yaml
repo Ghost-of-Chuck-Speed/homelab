@@ -1,0 +1,113 @@
+---
+- name: Reboot machines safely (UPS-triggered)
+  hosts: all
+  become: no
+  gather_facts: yes
+  remote_user: low-battery-user
+  vars:
+    ansible_ssh_private_key_file: /usr/local/sbin/id_ed25519
+    ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+  tasks:
+    - name: Notify users about imminent reboot
+      ansible.builtin.shell: "sudo /usr/bin/wall 'System is going down for UPS-triggered shutdown in 1 minute!'"
+      async: 30
+    - name: shutdown  hosts
+      ansible.builtin.shell: "sudo /sbin/shutdown -h +1"
+# #!/bin/bash -ex
+
+# LOGFILE="/tmp/ansible-shutdown_$(date +%Y-%m-%d_%H-%M-%S).log"
+# logger "NUT: UPS on battery, starting battery monitoring."
+# PROXMOX_SHUTDOWN_DONE=false
+
+# while true; do
+#   BCHARGE=$(upsc myups battery.charge 2>/dev/null)
+
+#   if [ -z "$BCHARGE" ]; then
+#     logger "NUT: Could not read battery charge. Exiting script."
+#     exit 1
+#   fi
+
+#   logger "NUT: Current battery charge: ${BCHARGE}%"
+
+#   if [ "$BCHARGE" -lt 35 ]; then
+#     logger "NUT: Battery very low ($BCHARGE%). Running full shutdown playbook."
+#     /usr/bin/ansible-playbook /usr/local/sbin/shutdown.yml \
+#       -i /usr/local/sbin/inventory.yml >> "$LOGFILE" 2>&1
+#     break
+#   elif [ "$BCHARGE" -lt 50 ] && [ "$PROXMOX_SHUTDOWN_DONE" = false ]; then
+#     logger "NUT: Battery low ($BCHARGE%). Shutting down Proxmox only."
+#     /usr/bin/ansible-playbook /usr/local/sbin/shutdown.yml \
+#       -i /usr/local/sbin/inventory.yml --limit proxmox > "$LOGFILE" 2>&1
+#     PROXMOX_SHUTDOWN_DONE=true
+#   fi
+
+#   sleep 30
+# done
+
+
+# cat /usr/local/sbin/inventory.yml
+# all:
+#   children:
+#     primary_group:
+#       hosts:
+#         mariam:
+#           ansible_host: 192.168.6.7
+#         svetlana:
+#           ansible_host: 192.168.6.10
+#         almast:
+#           ansible_host: 192.168.6.4
+#         nataliya:
+#           ansible_host: 192.168.1.176
+#         proxmox:
+#           ansible_host: 192.168.1.214
+#         desktop:
+#           ansible_host: 192.168.1.13
+
+
+
+
+
+
+
+
+
+##### old 
+# ---
+# - name: Reboot machines safely (UPS-triggered)
+#   hosts: all
+#   become: no
+#   gather_facts: yes
+#   remote_user: low-battery-user
+#   vars:
+#     ansible_ssh_private_key_file: /root/.ssh/id_ed25519
+#     ansible_ssh_common_args: '-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'
+#   tasks:
+#     - name: Notify users about imminent reboot
+#       ansible.builtin.shell: "wall 'System is going down for UPS-triggered shutdown in 1 minute!'"
+
+#     - name: Wait 1 minute before reboot
+#       ansible.builtin.pause:
+#         minutes: 1
+#         prompt: "Press Ctrl+C to abort shutdown"
+
+#     - name: Shutdown Proxmox gracefully
+#       ansible.builtin.shell: "/sbin/shutdown -h +5"
+#       when: "'proxmox' in inventory_hostname"
+
+#     - name: Reboot regular hosts
+#       ansible.builtin.shell: "sudo /sbin/shutdown -h +1"
+#       when: "'proxmox' not in inventory_hostname"
+
+# #!/bin/bash
+# logger "UPS on battery, starting battery monitoring."
+
+# while true; do
+#   BCHARGE=$(apcaccess status | awk '/BCHARGE/{print int($3)}')
+#   if [ "$BCHARGE" -lt 100 ]; then
+#     logger "Battery low ($BCHARGE%). Running shutdown playbook."
+#     /usr/bin/ansible-playbook /root/shutdown.yml -i /root/inventory.yml 2>&1 | /usr/bin/wall
+#     break
+#   fi
+#   sleep 30
+# done
+

@@ -1,0 +1,98 @@
+---
+- name: Setup Fail2Ban with UFW on Raspberry Pi
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Update apt package cache
+      apt:
+        update_cache: yes
+
+    - name: Install Fail2Ban
+      apt:
+        name: fail2ban
+        state: present
+
+    - name: Remove existing jail.local
+      file:
+        path: /etc/fail2ban/jail.local*
+        state: absent
+
+    - name: Create fresh jail.local file
+      copy:
+        content: |
+          [DEFAULT]
+          bantime = 3600
+          findtime = 600
+          maxretry = 3
+          
+          [sshd]
+          enabled = true
+          port = ssh
+          filter = sshd
+          logpath = /var/log/auth.log
+          maxretry = 3
+          bantime = 3600
+          findtime = 600
+          action = %(action_mwl)s
+          backend = systemd
+        dest: /etc/fail2ban/jail.local
+        backup: no  
+
+    # Ensure auth.log exists with proper permissions
+    - name: Ensure auth.log exists
+      file:
+        path: /var/log/auth.log
+        state: touch
+        mode: '0640'
+        owner: root
+        group: root
+        modification_time: preserve
+        access_time: preserve
+      changed_when: false
+
+    # # Create fail2ban systemd override directory
+    # - name: Create systemd override directory for fail2ban
+    #   file:
+    #     path: /etc/systemd/system/fail2ban.service.d
+    #     state: directory
+    #     mode: '0755'
+
+    # # Add systemd override to wait for network
+    # - name: Create systemd override file
+    #   copy:
+    #     content: |
+    #       [Unit]
+    #       After=network.target
+          
+    #       [Service]
+    #       Type=simple
+    #     dest: /etc/systemd/system/fail2ban.service.d/override.conf
+
+    - name: Reload systemd daemon
+      systemd:
+        daemon_reload: yes
+
+    - name: Restart Fail2Ban service
+      systemd:
+        name: fail2ban
+        state: restarted
+
+    - name: Wait for Fail2Ban to fully start
+      pause:
+        seconds: 10
+
+    - name: Check Fail2Ban status
+      command: fail2ban-client status
+      register: fail2ban_status
+      changed_when: false
+
+    - name: Show Fail2Ban status
+      debug:
+        msg: "{{ fail2ban_status.stdout }}"
+
+  handlers:
+    - name: Restart Fail2Ban
+      systemd:
+        name: fail2ban
+        state: restarted

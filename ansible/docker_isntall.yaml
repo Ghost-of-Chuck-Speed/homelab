@@ -1,0 +1,117 @@
+---
+- name: Setup k3s on Raspberry Pi Cluster
+  hosts: all:!dmx-nas:!zfs-nas:!proxmox:!pbs
+  become: true
+
+  gather_facts: yes
+
+  tasks:
+    - name: Update apt package cache
+      apt:
+        update_cache: yes
+        
+    - name: Gather facts about installed packages
+      package_facts:
+        manager: auto
+####
+    - name: Check for Docker (Wildcard-like)
+      ansible.builtin.set_fact:
+        docker_is_installed: >
+          {{ ansible_facts.packages.keys() | select('search', 'docker') | list | length > 0 }}
+
+    - name: Determine Docker distribution base
+      ansible.builtin.set_fact:
+        docker_distribution: "{{ 'ubuntu' if ansible_distribution in ['Pop!_OS', 'Ubuntu'] else (ansible_distribution | lower) }}"
+      when: not docker_is_installed
+
+    - name: Determine Docker distribution release
+      ansible.builtin.set_fact:
+        docker_release: "{{ ansible_distribution_release if ansible_distribution != 'Pop!_OS' else ansible_lsb.codename }}"
+      when: not docker_is_installed
+
+    - name: Determine architecture for Docker repo
+      ansible.builtin.set_fact:
+        docker_arch: "{{ 'amd64' if ansible_architecture == 'x86_64' else ('arm64' if ansible_architecture == 'aarch64' else 'armhf') }}"
+      when: not docker_is_installed
+
+    - name: Add Docker GPG key
+      ansible.builtin.apt_key:
+        url: "https://download.docker.com/linux/{{ docker_distribution }}/gpg"
+        state: present
+      when: not docker_is_installed
+
+    - name: Add Docker repository
+      ansible.builtin.apt_repository:
+        repo: "deb [arch={{ docker_arch }}] https://download.docker.com/linux/{{ docker_distribution }} {{ docker_release }} stable"
+        state: present
+      when: not docker_is_installed
+    # - name: Check for Docker (Wildcard-like)
+    #   ansible.builtin.set_fact:
+    #     docker_is_installed: >
+    #       {{ ansible_facts.packages.keys() | select('search', 'docker') | list | length > 0 }}
+
+    # - name: Add Docker GPG key
+    #   ansible.builtin.apt_key:
+    #     url: https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg
+    #     state: present
+    #   when: >
+    #     not docker_is_installed
+
+    # - name: Add Docker repository
+    #   ansible.builtin.apt_repository:
+    #     repo: "deb [arch={{ ('amd64' if ansible_architecture == 'x86_64' else ansible_architecture) }}] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
+    #     state: present
+    #   when: >
+    #     not docker_is_installed
+
+    - name: Install Docker and its dependencies
+      ansible.builtin.package:
+        name: docker-ce
+        state: present
+      register: docker_install_result
+      when: >
+        not docker_is_installed
+
+    - name: Add user to Docker group
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: yes
+      when: docker_is_installed
+
+    - name: DEBUG - Show host's inventory groups
+      ansible.builtin.debug:
+        var: group_names
+
+    - name: Ensure cgroup settings are in /boot/cmdline.txt
+      lineinfile:
+        path: /boot/cmdline.txt
+        line: "cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory"
+        state: present
+      when: >
+        docker_is_installed
+        and 'primary_group' in group_names
+
+    - name: Read cmdline.txt
+      slurp:
+        path: /boot/firmware/cmdline.txt
+      register: cmdline
+      when:
+        - docker_is_installed
+        - "'primary_group' in group_names"
+    
+    - name: Add cgroup parameters if missing
+      lineinfile:
+        path: /boot/firmware/cmdline.txt
+        regexp: '^(.*)$'
+        line: '\1 cgroup_enable=cpuset cgroup_memory=1 cgroup_enable=memory'
+        backrefs: yes
+      when:
+        - docker_is_installed
+        - "'primary_group' in group_names"
+        - "'cgroup_enable=cpuset' not in (cmdline.content | b64decode)"
+
+    # - name: Install k3s
+    #   shell: curl -sfL https://get.k3s.io | sh
+    #   args:
+    #     executable: /bin/bash

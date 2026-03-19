@@ -1,0 +1,88 @@
+---
+- name: Setup low-battery-user with limited sudo rights
+  hosts: all
+  become: yes
+  gather_facts: yes
+
+  vars:
+    username: low-battery-user
+    pubkey_path: /home/{{ ansible_user }}/low-battery-user.pub 
+
+  tasks:
+    - name: Ensure user '{{ username }}' exists
+      ansible.builtin.user:
+        name: "{{ username }}"
+        state: present
+        shell: /bin/bash
+        create_home: yes
+
+    - name: Create .ssh directory for '{{ username }}'
+      ansible.builtin.file:
+        path: "/home/{{ username }}/.ssh"
+        state: directory
+        owner: "{{ username }}"
+        group: "{{ username }}"
+        mode: 0700
+
+    - name: Copy public key to authorized_keys
+      ansible.builtin.copy:
+        src: "{{ pubkey_path }}"
+        dest: "/home/{{ username }}/.ssh/authorized_keys"
+        owner: "{{ username }}"
+        group: "{{ username }}"
+        mode: 0600
+
+    - name: Whitelist '{{ username }}' for shutdown command in sudoers
+      ansible.builtin.copy:
+        dest: "/etc/sudoers.d/{{ username }}"
+        content: "{{ username }} ALL=(root) NOPASSWD: /sbin/shutdown -h now\n"
+        owner: root
+        group: root
+        mode: 0440
+        validate: 'visudo -cf %s'
+
+    - name: Check if low-battery-user has SSH keys configured
+      stat:
+        path: /home/low-battery-user/.ssh/authorized_keys
+      register: low_battery_keys
+    
+    - name: Check if ansible_user has SSH keys configured
+      stat:
+        path: "/home/{{ ansible_user }}/.ssh/authorized_keys"
+      register: ansible_user_keys
+    
+    - name: Ensure SSH keys exist before disabling password auth
+      assert:
+        that:
+          - low_battery_keys.stat.exists
+          - ansible_user_keys.stat.exists
+          - low_battery_keys.stat.size > 0
+          - ansible_user_keys.stat.size > 0
+        fail_msg: "SSH keys must be configured for both users before disabling password auth!"
+    
+    - name: Create custom SSH configuration to disable password authentication
+      copy:
+        dest: "/etc/ssh/sshd_config.d/disable-password-auth.conf"
+        content: |
+          PasswordAuthentication no
+          PubkeyAuthentication yes
+          AllowUsers low-battery-user {{ ansible_user }}
+        mode: '0644'
+        validate: 'sshd -t -f %s'
+
+    - name: Restart sshd
+      block:
+        - name: Try restarting ssh (Debian/Ubuntu)
+          service:
+            name: ssh
+            state: restarted
+      rescue:
+        - name: Try restarting sshd (RedHat/CentOS)
+          service:
+            name: sshd
+            state: restarted
+
+    - name: Validate sudoers file syntax
+      ansible.builtin.command: visudo -cf /etc/sudoers.d/{{ username }}
+      register: visudo_check
+      failed_when: visudo_check.rc != 0

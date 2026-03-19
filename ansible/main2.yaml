@@ -1,0 +1,25 @@
+---
+# Move all these to the root level; remove "tasks:" and the indentation
+- import_playbook: apt-update.yaml
+  when: run_update | default(true) | bool
+
+- import_playbook: update-key.yaml
+  when: run_ssh_setup | default(true) | bool
+
+- import_playbook: fail2ban.yaml
+  when: run_fail2ban | default(true) | bool
+
+- import_playbook: k3s_install.yaml
+  when: run_docker | default(true) | bool
+
+- import_playbook: disable-pi-wireless.yaml
+  when: run_pi_extras | default(true) | bool
+
+# - import_playbook: resize-sda.yaml
+#   when: resize_sda_vms | default(true) | bool
+
+- import_playbook: create-low-batttery.yaml
+  when: create_lowbat | default(true) | bool
+
+# - import_playbook: ufw.yaml
+#   when: run_firewall | default(false) | bool

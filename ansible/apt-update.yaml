@@ -1,0 +1,84 @@
+---
+- name: Update and configure daily system updates
+  hosts: all:!proxmox:!pbs
+  become: true
+
+  tasks:
+
+    - name: Verify system time
+      ansible.builtin.command: date
+      register: new_time
+
+    - name: Show time
+      ansible.builtin.debug:
+        msg: "System time: {{ new_time.stdout }}"
+
+    - name: Update apt package index
+      ansible.builtin.apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Upgrade all packages
+      ansible.builtin.apt:
+        upgrade: dist
+
+    - name: Ensure /mnt exists
+      ansible.builtin.file:
+        path: /mnt
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Ensure /mnt/storage exists
+      ansible.builtin.file:
+        path: /mnt/storage
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Ensure /mnt/storage/scripts exists
+      ansible.builtin.file:
+        path: /mnt/storage/scripts
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    - name: Copy reset-docker.sh to /mnt/storage/scripts
+      ansible.builtin.copy:
+        src: /mnt/nfs_omv/documents/repos/iac/scripts/reset-docker.sh
+        dest: /mnt/storage/scripts/reset-docker.sh
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0755'
+
+    # - name: Ensure daily system update cron job exists
+    #   ansible.builtin.cron:
+    #     name: "Daily system updates"
+    #     user: root
+    #     minute: "0"
+    #     hour: "2"
+    #     job: "/usr/bin/apt update -y && \
+    #           /usr/bin/apt upgrade -y && \
+    #           snap refresh && \
+    #           /mnt/storage/scripts/reset-docker.sh"
+
+    - name: Remove old daily system update cron job
+      ansible.builtin.cron:
+        name: "Daily system updates"
+        state: absent
+
+    - name: Ensure weekly system update cron job exists
+      ansible.builtin.cron:
+        name: "Weekly system updates"
+        user: root
+        minute: "0"
+        hour: "21"
+        weekday: "5"
+        job: "/usr/bin/apt update -y && \
+              /usr/bin/apt upgrade -y && \
+              snap refresh && \
+              /mnt/storage/scripts/reset-docker.sh"
+        state: present

@@ -1,0 +1,91 @@
+---
+- name: Set up SSH, disable services, and update system
+  hosts: all
+  become: true
+
+  tasks:
+    - name: Ensure .ssh directory exists
+      file:
+        path: /home/{{ ansible_user }}/.ssh
+        state: directory
+        mode: '0700'
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+
+    - name: Ensure public key is in authorized_keys
+      ansible.builtin.lineinfile:
+        path: /home/{{ ansible_user }}/.ssh/authorized_keys
+        line: "{{ lookup('file', '/home/{{ ansible_user }}/.ssh/id_ed25519.pub') }}" 
+        create: yes
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+        state: absent  
+
+    - name: Ensure public key is in authorized_keys
+      ansible.builtin.lineinfile:
+        path: /home/{{ ansible_user }}/.ssh/authorized_keys
+        line: "{{ lookup('file', '/home/{{ ansible_user }}/.ssh/key.pub') }}" 
+        create: yes
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+        state: absent  
+
+    - name: Ensure public key is in authorized_keys
+      ansible.builtin.lineinfile:
+        path: /home/{{ ansible_user }}/.ssh/authorized_keys
+        line: "{{ lookup('file', '/home/{{ ansible_user }}/.ssh/id_ed25519.pubmk2') }}" 
+        create: yes
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+        state: present  
+
+    - name: Ensure public key is in authorized_keys
+      ansible.builtin.lineinfile:
+        path: /home/{{ ansible_user }}/.ssh/authorized_keys
+        line: "{{ lookup('file', '/home/{{ ansible_user }}/.ssh/id_ed25519_25.pub') }}" 
+        create: yes
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0600'
+        state: present  
+
+    - name: Install qemu-guest-agent
+      ansible.builtin.apt:
+        name: qemu-guest-agent
+        state: present
+      when: "'terciary_group' in group_names"
+
+    - name: Ensure ONLY the NOPASSWD line is in the sudoers file
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/{{ ansible_user }}_nopasswd
+        content: "{{ ansible_user }} ALL=(ALL:ALL) NOPASSWD: ALL\n"
+        owner: root
+        group: root
+        mode: '0440'
+        validate: 'visudo -cf %s'
+      when: "'quaternary_group' not in group_names"
+
+    - name: Create custom SSH configuration to disable password authentication
+      copy:
+        dest: "/etc/ssh/sshd_config.d/disable-password-auth.conf"
+        content: |
+          PasswordAuthentication no
+          PubkeyAuthentication yes
+          AllowUsers low-battery-user {{ ansible_user }}
+        mode: '0644'
+        validate: 'sshd -t -f %s'
+        
+    - name: Restart sshd
+      block:
+        - name: Try restarting ssh (Debian/Ubuntu)
+          service:
+            name: ssh
+            state: restarted
+      rescue:
+        - name: Try restarting sshd (RedHat/CentOS)
+          service:
+            name: sshd
+            state: restarted

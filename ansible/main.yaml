@@ -1,0 +1,41 @@
+---
+- name: Orchestrate system setup playbooks
+  hosts: all
+
+  tasks:
+
+    # - name: Set control variables to FALSE for skipping
+    #   ansible.builtin.set_fact:  
+    #     run_firewall: true          
+        
+   - name: update system
+     import_playbook: apt-update.yaml
+     when: run_update | default(true) | bool
+
+   - name: Set up SSH, disable services, and update system
+     import_playbook: update-key.yaml
+     when: run_ssh_setup | default(true) | bool
+
+   - name: Setup Fail2Ban with UFW on Raspberry Pi
+     import_playbook: fail2ban.yaml
+     when: run_fail2ban | default(true) | bool
+
+   - name: install docker 
+     import_playbook: k3s_install.yaml
+     when: run_docker | default(true) | bool  
+
+   - name: disable pi extras
+     import_playbook: disable-pi-wireless.yaml
+     when: run_pi_extras | default(true) | bool
+
+       # - name: increase sda on vms
+     #   import_playbook: resize-sda.yaml
+       #   when: resize_sda_vms | default(true) | bool
+
+   - name: create low battery user
+     import_playbook: create-low-batttery.yaml
+     when: create_lowbat | default(true) | bool
+
+  # - name: UFW setup
+  #   import_playbook: ufw.yaml
+  #   when: run_firewall | default(false) | bool

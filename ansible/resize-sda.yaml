@@ -1,0 +1,36 @@
+---
+- name: Expand disk partition and filesystem
+  hosts: all:!proxmox:!pbs
+  become: true
+  tasks:
+
+    - name: Install growpart utility (Debian/Ubuntu)
+      apt:
+        name: cloud-guest-utils
+        state: present
+      when:
+        - "'terciary_group' in group_names"
+        - ansible_os_family == 'Debian'
+    
+    - name: Install growpart utility (RedHat/CentOS)
+      yum:
+        name: cloud-utils-growpart
+        state: present
+      when:
+        - "'terciary_group' in group_names"
+        - ansible_os_family == 'RedHat'
+        
+    - name: Grow the partition /dev/sda1
+      command: growpart /dev/sda 1
+      register: growpart_result
+      failed_when:
+        - growpart_result.rc != 0
+        - "'NOCHANGE' not in growpart_result.stdout"
+      changed_when: "'CHANGED' in growpart_result.stdout"
+      when: "'terciary_group' in group_names"
+    
+    - name: Resize the filesystem on /dev/sda1
+      command: resize2fs /dev/sda1
+      when:
+        - "'terciary_group' in group_names"
+        - growpart_result is changed

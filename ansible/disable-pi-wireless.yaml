@@ -1,0 +1,26 @@
+---
+- name: Disabling unused things on PI
+  hosts: all:!proxmox:!pbs:!laptop
+  become: true
+
+  tasks:
+    - name: Disable wpa_supplicant service
+      ansible.builtin.systemd:
+        name: wpa_supplicant
+        enabled: false
+        state: stopped
+      when: "'terciary_group' not in group_names"
+
+    - name: Disable bluetooth service
+      ansible.builtin.systemd:
+        name: bluetooth
+        enabled: false
+        state: stopped
+      when: "'terciary_group' not in group_names"
+
+    - name: Disable hciuart service
+      ansible.builtin.systemd:
+        name: hciuart
+        enabled: false
+        state: stopped
+      when: "'terciary_group' not in group_names"

@@ -1,0 +1,12 @@
+---
+    - name: Restart systemd-timesyncd if user agrees
+      systemd:
+        name: systemd-timesyncd
+        state: restarted
+      when: restart_time | trim | lower == "yes"
+      ignore_errors: true
+
+    - name: Sleep for 10 seconds to allow time sync to stabilize
+      pause:
+        seconds: 30
+      when: restart_time | trim | lower == "yes"

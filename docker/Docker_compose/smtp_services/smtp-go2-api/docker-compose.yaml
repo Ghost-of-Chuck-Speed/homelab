@@ -1,0 +1,10 @@
+---
+version: "3.8"
+services:
+  smtp-go2-api:
+    build: . 
+    container_name: smtp-go2-api
+    environment:
+      - RESEND_API_KEY=${resend_api_key}
+      - FROM_ADDRESS=${from_address}
+    restart: unless-stopped
