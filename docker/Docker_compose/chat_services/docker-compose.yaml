@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo:8.0
+    container_name: mongo
+    restart: unless-stopped
+    volumes:
+      - /mnt/storage/mongo_data:/data/db
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+
+  mongo-init-replica:
+    image: mongo:8.0
+    container_name: mongo-init
+    depends_on:
+      - mongo
+    entrypoint: >
+      bash -c "sleep 5 && mongosh --host mongo --eval 'rs.initiate({_id: \"rs0\", members:[{_id:0, host:\"mongo:27017\"}]})'"
+
+  rocketchat:
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    image: rocketchat/rocket.chat:latest
+    container_name: rocketchat
+    restart: unless-stopped
+    environment:
+      MONGO_URL: mongodb://mongo:27017/rocketchat?replicaSet=rs0
+      MONGO_OPLOG_URL: mongodb://mongo:27017/local?replicaSet=rs0
+      ROOT_URL: https://rocketchat.example.com
+    depends_on:
+      - mongo
+      - mongo-init-replica
+
+  caddy:
+    build: ./caddy   
+    image: custom-caddy-cloudflare:latest
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /mnt/storage/Caddyfile:/etc/caddy/Caddyfile:ro
+      - /mnt/storage/caddy_data:/data
+    environment:
+      HOST_DOMAIN: ${rocketchat_dns}
+      CLOUDFLARE_API_TOKEN: ${caddy_cloudflare_api_token}

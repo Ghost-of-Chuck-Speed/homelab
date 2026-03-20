@@ -1,0 +1,16 @@
+version: "3.8"
+
+services:
+  haproxy:
+    image: haproxy:latest
+    container_name: haproxy
+    restart: unless-stopped
+    ports:
+      - "443:443"
+    volumes:
+      - /mnt/storage/haproxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    user: "1001:1001"  # Run container as non-root (after bind)
+    cap_add:
+      - NET_BIND_SERVICE  # Allow binding to port 443
+#    network_mode: host
+#    privileged: true

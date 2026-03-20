@@ -1,0 +1,25 @@
+---
+networks:
+  proxy-network:
+    name: proxy-network
+    driver: bridge
+    external: true
+  private-network:
+    name: private-network
+    driver: bridge
+    internal: true 
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: "ghcr.io/home-assistant/home-assistant:stable"
+    volumes:
+#      - /mnt/storage/homeauto:/config
+      - /mnt/storage/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+    mem_limit: 1024M 
+    restart: unless-stopped
+    # privileged: true
+    ports:
+      - 8123:8123
+    networks:
+      - proxy-network

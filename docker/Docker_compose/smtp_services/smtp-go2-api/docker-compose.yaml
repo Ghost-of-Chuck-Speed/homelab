@@ -5,6 +5,8 @@ services:
     build: . 
     container_name: smtp-go2-api
     environment:
-      - RESEND_API_KEY=${resend_api_key}
-      - FROM_ADDRESS=${from_address}
+      - RESEND_API_KEY=${smtp_resend_api_key}
+      - FROM_ADDRESS=${smtp_from_address}
     restart: unless-stopped
+    ports:
+      - "25:25"

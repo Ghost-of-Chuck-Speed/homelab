@@ -90,10 +90,6 @@ encrypted_ssh-keys/
 commands/
 bashrc
 scripts/
-chat_services/
-dns_services/
-haproxy_services/
-homauto_services/
 ingress_services/
 media_services/
 nextcloud_services/

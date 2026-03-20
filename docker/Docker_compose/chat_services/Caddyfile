@@ -1,0 +1,22 @@
+{env.HOST_DOMAIN} {
+    tls {
+        dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+    }
+
+    reverse_proxy rocketchat:3000 {
+        header_up Upgrade {>Upgrade}
+        header_up Connection {>Connection}
+    }
+
+    encode gzip
+
+    @upload {
+        path /api/v1/rooms.upload
+    }
+    header @upload X-Accel-Buffering no
+
+    log {
+        output stdout
+        format json
+    }
+}
